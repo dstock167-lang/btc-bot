@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a1d20">
+<title>Grid Bot</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e9f0ee;--panel:#fff;--ink:#10302f;--mute:#5f7a78;--line:#d3e0dd;--buy:#0f8a63;--sell:#c8452f;--acc:#0f6b6f;--accink:#fff;--glow:rgba(15,107,111,.12);
+ box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0a1d20;--panel:#112a2d;--ink:#e7f1ec;--mute:#86a5a1;--line:#234649;--buy:#52d8a6;--sell:#ff8b73;--acc:#52d8a6;--accink:#082220;--glow:rgba(82,216,166,.14)}}
+:root[data-theme="dark"]{--bg:#0a1d20;--panel:#112a2d;--ink:#e7f1ec;--mute:#86a5a1;--line:#234649;--buy:#52d8a6;--sell:#ff8b73;--acc:#52d8a6;--accink:#082220;--glow:rgba(82,216,166,.14)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:560px;margin:0 auto;padding:14px 14px 40px}
+header{display:flex;justify-content:space-between;align-items:center;margin:2px 2px 12px}
+h1{font:700 20px "Bricolage Grotesque",system-ui,sans-serif;margin:0}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:99px;font-size:12.5px;font-weight:700;border:1px solid var(--line);background:var(--panel)}
+.pill.live{background:var(--sell);border-color:var(--sell);color:#fff}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--mute)}
+.run .dot{background:var(--buy);animation:pulse 1.6s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 5px transparent;opacity:.5}}
+@media (prefers-reduced-motion:reduce){.run .dot{animation:none}}
+.hero{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:18px 16px 10px;box-shadow:0 10px 30px var(--glow)}
+.sym{color:var(--mute);font-size:13px}
+.price{font:700 40px/1.1 "Bricolage Grotesque",system-ui,sans-serif;margin:2px 0}
+.pl{font-weight:700;font-size:15px}.up{color:var(--buy)}.dn{color:var(--sell)}
+canvas{width:100%;height:230px;display:block;margin-top:10px}
+.row{display:flex;gap:8px;margin:12px 0}
+button{flex:1;padding:13px 10px;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:700 15px inherit;cursor:pointer}
+button.p{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+button.d{color:var(--sell)}button:disabled{opacity:.4}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stats div{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:11px 12px}
+.stats span{display:block;color:var(--mute);font-size:12px}.stats b{font-size:16px}
+h2{font:700 15px "Bricolage Grotesque",system-ui,sans-serif;margin:20px 2px 8px}
+.feed div{display:flex;justify-content:space-between;padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;margin-bottom:6px}
+.feed small{color:var(--mute)}
+#note{margin:12px 2px;color:var(--sell);font-size:13px;min-height:18px}
+#gate{position:fixed;inset:0;background:var(--bg);display:none;place-items:center;padding:24px;z-index:9}
+#gate form{width:100%;max-width:340px;display:grid;gap:10px}
+input{padding:13px;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit}
+</style>
+</head>
+<body>
+<div id="gate"><div style="width:100%;max-width:340px;display:grid;gap:10px">
+ <h1>Grid Bot</h1><p style="color:var(--mute);margin:0">Enter your app password.</p>
+ <input id="pw" type="password" autocomplete="current-password" aria-label="Password">
+ <button class="p" id="go">Unlock</button><div id="bad" style="color:var(--sell);font-size:13px"></div></div></div>
+<main>
+<header><h1>Grid Bot</h1><span class="pill" id="mode">–</span></header>
+<section class="hero">
+ <div class="sym" id="sym">BTC/USDT</div>
+ <div class="price" id="price">–</div>
+ <div class="pl" id="pl">–</div>
+ <canvas id="chart"></canvas>
+</section>
+<div class="row"><button class="p" id="toggle" disabled>Pause</button><button class="d" id="stop" disabled>Stop &amp; sell</button></div>
+<div class="row" style="margin-top:-4px"><button id="restart" style="display:none">Start a new grid</button></div>
+<div id="note"></div>
+<section class="stats">
+ <div><span>Equity</span><b id="eq">–</b></div>
+ <div><span>Grid profit</span><b id="real">–</b></div>
+ <div><span>Just holding</span><b id="hold">–</b></div>
+ <div><span>Buys / sells</span><b id="bs">–</b></div>
+ <div><span>BTC held</span><b id="coin">–</b></div>
+ <div><span>Status</span><b id="st">–</b></div>
+</section>
+<h2>Recent fills</h2><div class="feed" id="feed"></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);let pass="",D=null;
+try{pass=localStorage.getItem("gb-pass")||""}catch(e){}
+const fmt=(x,d=2)=>x.toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d});
+const sgn=x=>(x>=0?"+":"")+fmt(x);
+async function api(p,post){
+  const r=await fetch("/api/"+p,{method:post?"POST":"GET",headers:{"X-Pass":pass}});
+  if(r.status===401){$("gate").style.display="grid";throw 0}
+  return r.json();
+}
+async function poll(){try{D=await api("state");render()}catch(e){} setTimeout(poll,2000)}
+function render(){
+  const d=D,pl=d.equity-d.capital,run=d.status==="running";
+  $("gate").style.display="none";
+  $("mode").className="pill "+(d.mode==="live"?"live ":"")+(run?"run":"");
+  $("mode").innerHTML='<span class="dot"></span>'+(d.mode==="live"?"LIVE money":d.mode==="demo"?"Demo prices":"Paper trading");
+  $("sym").textContent=d.symbol;$("price").textContent="$"+fmt(d.price);
+  $("pl").textContent=sgn(pl)+" USDT ("+sgn(pl/d.capital*100)+"%)";$("pl").className="pl "+(pl>=0?"up":"dn");
+  $("eq").textContent=fmt(d.equity);$("real").textContent=sgn(d.realized);$("hold").textContent=fmt(d.hold);
+  $("bs").textContent=d.buys+" / "+d.sells;$("coin").textContent=d.held.toFixed(6);$("st").textContent=d.status[0].toUpperCase()+d.status.slice(1);
+  $("note").textContent=d.note;
+  $("toggle").disabled=d.status==="stopped";$("toggle").textContent=d.status==="paused"?"Resume":"Pause";
+  $("stop").disabled=d.status==="stopped";$("restart").style.display=d.status==="stopped"?"block":"none";
+  $("feed").innerHTML=d.log.length?d.log.map(l=>`<div><span class="${l.side==="B"?"up":"dn"}">${l.side==="B"?"Bought":"Sold"} at $${fmt(l.px)}</span><small>${new Date(l.t*1000).toLocaleTimeString()}</small></div>`).join(""):'<div><small>No fills yet. The grid trades when price crosses a line.</small></div>';
+  draw();
+}
+function draw(){
+  const c=$("chart"),k=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;c.width=w*k;c.height=h*k;
+  const x=c.getContext("2d");x.scale(k,k);const css=getComputedStyle(document.documentElement),col=n=>css.getPropertyValue(n).trim();
+  const H=D.hist,L=D.levels,t0=H[0][0],t1=Math.max(H[H.length-1][0],t0+1);
+  const lo=Math.min(L[0],...H.map(a=>a[1])),hi=Math.max(L[L.length-1],...H.map(a=>a[1])),pad=(hi-lo)*.06;
+  const Y=v=>h-((v-lo+pad)/(hi-lo+2*pad))*h,X=t=>(t-t0)/(t1-t0)*(w-46);
+  x.strokeStyle=col("--line");x.lineWidth=1;x.font="10px system-ui";x.fillStyle=col("--mute");
+  L.forEach((l,i)=>{x.beginPath();x.moveTo(0,Y(l));x.lineTo(w-42,Y(l));x.stroke();if(i%Math.ceil(L.length/5)===0||i===L.length-1)x.fillText(fmt(l,0),w-40,Y(l)+3)});
+  const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,col("--acc")+"55");g.addColorStop(1,col("--acc")+"00");
+  x.beginPath();H.forEach((a,i)=>i?x.lineTo(X(a[0]),Y(a[1])):x.moveTo(X(a[0]),Y(a[1])));
+  x.strokeStyle=col("--acc");x.lineWidth=2;x.stroke();x.lineTo(X(H[H.length-1][0]),h);x.lineTo(0,h);x.fillStyle=g;x.fill();
+  D.log.forEach(m=>{if(m.t<t0)return;x.fillStyle=m.side==="B"?col("--buy"):col("--sell");x.beginPath();x.arc(X(m.t),Y(m.px),4.5,0,7);x.fill()});
+  const p=H[H.length-1];x.fillStyle=col("--ink");x.beginPath();x.arc(X(p[0]),Y(p[1]),4,0,7);x.fill();
+}
+$("toggle").onclick=async()=>{D=await api(D.status==="paused"?"resume":"pause",1);render()};
+$("stop").onclick=async()=>{if(confirm(D.mode==="live"?"Cancel all orders and sell your BTC at market price?":"Stop the grid and close all positions?")){D=await api("stop",1);render()}};
+$("restart").onclick=async()=>{if(confirm("Start a new grid around the current price?")){D=await api("restart",1);render()}};
+$("go").onclick=()=>{pass=$("pw").value;try{localStorage.setItem("gb-pass",pass)}catch(e){}$("bad").textContent="";poll()};
+$("pw").onkeydown=e=>{if(e.key==="Enter")$("go").click()};
+addEventListener("resize",()=>D&&draw());
+poll();
+</script>
+</body>
+</html>
