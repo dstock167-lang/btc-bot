@@ -1,0 +1,1 @@
+An open-source Bitcoin grid trading bot project, designed to explore automated trading strategies through a web-based interface and Python backend. The project aims to make algorithmic trading tools more accessible and easier to understand.
